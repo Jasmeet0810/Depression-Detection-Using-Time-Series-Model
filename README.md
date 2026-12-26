@@ -6,7 +6,7 @@ The related research paper was **accepted at IEEE ICCCNT 2025**.
 
 ## Results
 
-Accuracy on 292 test samples:
+The accepted paper reports 98.6% accuracy for the LSTM. The table shows the runs saved in these notebooks, on 292 test samples:
 
 | Model | Clean features | With added noise |
 |---|---|---|

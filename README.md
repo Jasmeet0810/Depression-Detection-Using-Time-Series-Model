@@ -1,50 +1,34 @@
-# EEG-Based Depression Detection using Deep Learning Models
+# Depression Detection from EEG
 
-This project presents a comparative study of three deep learning architectures — LSTM, CNN-LSTM, and Transformer — for classifying Major Depressive Disorder (MDD) using EEG signals. The models are designed to analyze temporal brain activity patterns, perform robust classification, and handle variability and noise in real-world EEG data.
+Three deep learning models that classify major depressive disorder from EEG features, tested with and without added noise.
 
----
+The related research paper was **accepted at IEEE ICCCNT 2025**.
 
-## 🧠 Project Overview
+## Results
 
-- **Objective**: Develop and compare deep learning models for classifying depression using EEG time-series data.
-  
-- **Models Implemented**:
-  - Long Short-Term Memory (**LSTM**)
-  - Convolutional Neural Network + LSTM (**CNN-LSTM**)
-  - Transformer with Self-Attention (**Transformer**)
-    
-- **Noise Handling**:
-  - Variance-based feature filtering
-  - Gaussian noise-based perturbation
+Accuracy on 292 test samples:
 
-## 📊 Dataset Description
+| Model | Clean features | With added noise |
+|---|---|---|
+| **LSTM** | **98.3%** | **98.3%** |
+| Transformer | 97.9% | 98.3% |
+| CNN-LSTM | 85.3% | 86.0% |
 
-- **Input Type**: Resting-state EEG signals (64 channels)
-- **Subjects**: Control and MDD-labeled individuals
-- **Features**: Temporal, statistical, spectral, and entropy-based signals extracted from five brain regions
-- **Preprocessing**:
-  - Filtering (0.5–70 Hz), 50 Hz notch
-  - ICA-based noise removal
-  - Segmentation into fixed-length time windows
-  - Standard normalization and feature selection
+![LSTM confusion matrix: 5 mistakes in 292 samples](docs/lstm-confusion-matrix.png)
 
----
+## How it works
 
-📈 Model Performance Summary
-Model	    Accuracy (Clean)	Accuracy (Noisy)
-LSTM	          98.6%	         ~98.6%
-CNN-LSTM	      89.7%	          85.3%
-Transformer	    98.6%	          96.2%
+1. Load 1,458 samples with 204 EEG features each
+2. Scale the features and drop those that barely change
+3. Make a second copy with Gaussian noise added
+4. Train on 80% of the samples and test on the other 20%
 
-📌 Key Features
-Region-specific feature extraction from EEG
-Deep autoencoder-generated features for richer representation
-Dual feature selection for robustness
-5-fold cross-validation for evaluation
-Supports clean and perturbed EEG data scenarios
+## Notebooks
 
-⚙️ Future Enhancements
-Add a real-time EEG processing pipeline
-Integrate additional physiological signals (HRV, GSR)
-Improve cross-subject generalization
-Deploy models on edge devices or wearables
+- [LSTM](Models/LSTM_MODEL.ipynb)
+- [CNN-LSTM](Models/CNN_LSTM_Model_RP.ipynb)
+- [Transformer](Models/Transformer_Model_.ipynb)
+
+The notebooks read `s_Normalizedfeatures.csv` from Google Drive, with an `MDD` column as the label. Install the libraries with `pip install -r Requirements.txt`.
+
+Built with TensorFlow, Keras and scikit-learn. For research only, not for diagnosis.

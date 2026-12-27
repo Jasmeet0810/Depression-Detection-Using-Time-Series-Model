@@ -1,11 +1,14 @@
 """Test the three models on people they have never seen, with noise that really hurts.
 
     python evaluate.py features.csv --person subject_id
-    python evaluate.py features.csv --rows-per-person 12
+    python evaluate.py features.csv --in-order
 
 What differs from the notebooks:
 - All rows from one person stay together, in training or in testing. A random split can put the
   same person in both, and then a model may recognise the person and not the illness.
+- `--in-order` is for a file where each person's rows are together but nothing says where one
+  person ends. Each test part is one unbroken stretch, and the rows on both sides of it are left
+  out, so nobody can reach from the test part into training.
 - Scaling is learned from the training rows only.
 - Models train on clean data. Noise goes on the test rows only, at rising levels.
 - Five folds give an average and a spread. Always guessing the bigger group is the score to beat.
@@ -21,6 +24,8 @@ from torch import nn
 LABEL = "MDD"
 NOISE = (0.0, 0.01, 0.25, 0.5, 1.0, 2.0)  # 1.0 = as large as a feature's own spread
 FOLDS = 5
+GAP = 60  # rows left out on each side of a test stretch; people have about 23 rows each
+SHIFTS = 3  # the stretches start at three different places, so the result rests on more than one cut
 
 
 class LSTMModel(nn.Module):
@@ -115,10 +120,32 @@ def split(y: np.ndarray, people: np.ndarray, seed: int) -> list[tuple[np.ndarray
     return [(np.flatnonzero(fold != k), np.flatnonzero(fold == k)) for k in range(FOLDS)]
 
 
-def run(x: np.ndarray, y: np.ndarray, people: np.ndarray | None, noise=NOISE, names=tuple(MODELS), seed=42):
+def split_in_order(y: np.ndarray, gap: int = GAP, shift: float = 0) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Test on unbroken stretches of the file, one per label, and leave out `gap` rows around each.
+
+    `shift` moves every stretch along by that share of its length; the last one wraps round.
+    """
+    parts = []
+    for k in range(FOLDS):
+        fit, test = [], []
+        for label in np.unique(y):
+            rows = np.flatnonzero(y == label)
+            size = len(rows) / FOLDS
+            start, end = round((k + shift) * size), round((k + 1 + shift) * size)
+            place = np.arange(len(rows))
+            inside = (place >= start) & (place < end) | (place < end - len(rows))
+            near = (place >= start - gap) & (place < end + gap) | (place < end - len(rows) + gap)
+            test.append(rows[inside])
+            fit.append(rows[~near])
+        parts.append((np.concatenate(fit), np.concatenate(test)))
+    return parts
+
+
+def run(x: np.ndarray, y: np.ndarray, people: np.ndarray | None = None, noise=NOISE, names=tuple(MODELS), seed=42, folds=None):
     """Accuracy of every model in every fold: one row per fold, model and noise level."""
     # A random split is the same thing with every row treated as a new person.
-    folds = split(y, np.arange(len(y)) if people is None else people, seed)
+    if folds is None:
+        folds = split(y, np.arange(len(y)) if people is None else people, seed)
     results = []
     for fold, (fit, test) in enumerate(folds):
         centre, spread = x[fit].mean(axis=0), x[fit].std(axis=0)
@@ -168,11 +195,17 @@ def main() -> None:
     who = parser.add_mutually_exclusive_group()
     who.add_argument("--person", help="column that says who each row came from")
     who.add_argument("--rows-per-person", type=int, help="if each person's rows are together in the file")
+    who.add_argument("--in-order", action="store_true", help="each person's rows are together, ends unknown")
     args = parser.parse_args()
     x, y, people = load(args.csv, args.person, args.rows_per_person)
     print(f"{len(y)} rows, {x.shape[1]} features. Accuracy in %, by noise level.\n")
     print("Random split (the same person can be in both parts)")
     print(table(run(x, y, None)).to_string(), "\n")
+    if args.in_order:
+        print(f"Unbroken stretches, {GAP} rows left out on each side")
+        folds = [part for k in range(SHIFTS) for part in split_in_order(y, shift=k / SHIFTS)]
+        print(table(run(x, y, folds=folds)).to_string())
+        return
     if people is None:
         print("No person information given, so the fair test did not run. The scores above may be too high.")
         return

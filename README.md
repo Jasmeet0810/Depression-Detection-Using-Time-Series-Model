@@ -1,22 +1,24 @@
 # Depression Detection from EEG
 
-Three deep learning models that classify major depressive disorder from EEG features, tested with and without added noise.
+Three deep learning models that classify major depressive disorder from EEG features, and a check of whether they work on new people.
 
 The related research paper was **accepted at IEEE ICCCNT 2025**.
 
-## Results
+## Main finding
 
-The accepted paper reports 98.6% accuracy for the LSTM. The table shows the runs saved in these notebooks, on 292 test samples:
+**The high scores do not carry over to new people.** The data has 1,458 rows from 64 people, about 23 rows each. The original random split put the same people in training and testing, so a model could recognise the person and not the illness.
 
-| Model | Clean features | With added noise |
+| Model | Random split | People not seen in training |
 |---|---|---|
-| **LSTM** | **98.3%** | **98.3%** |
-| Transformer | 97.9% | 98.3% |
-| CNN-LSTM | 85.3% | 86.0% |
+| LSTM | 97.6% | 43.4% |
+| Transformer | 98.0% | 45.0% |
+| CNN-LSTM | 87.4% | 55.4% |
+| Logistic regression | 92.4% | 42.2% |
+| Always guessing the bigger group | 51.2% | 51.2% |
 
-**Read these scores with care.** The notebooks split the rows at random. If one person gave several rows, the same person can be in both training and testing, which makes scores look higher than they are. The added noise is also small, about 1% of each feature's own spread.
+On new people, no model is reliably better than guessing. Results vary a lot between folds (by 8 to 19 points), because each fold tests only about 13 people.
 
-![LSTM confusion matrix: 5 mistakes in 292 samples](docs/lstm-confusion-matrix.png)
+The paper reports 98.6% for the LSTM and the Transformer. The runs saved in the notebooks give 98.3% for the LSTM, 97.9% for the Transformer and 85.3% for the CNN-LSTM. All of these come from the random split.
 
 ## How it works
 
@@ -25,20 +27,28 @@ The accepted paper reports 98.6% accuracy for the LSTM. The table shows the runs
 3. Make a second copy with Gaussian noise added
 4. Train on 80% of the samples and test on the other 20%
 
-## Fair test
+## How the fair test works
 
-`evaluate.py` checks the same three designs, rebuilt in PyTorch, more strictly:
+`evaluate.py` rebuilds the three designs in PyTorch, with some training settings changed for speed.
 
-- Everyone's rows stay together, so models are tested only on people they have never seen
-- Models train on clean data and are tested with rising noise, up to twice a feature's own spread
-- Five folds, next to logistic regression and always guessing the bigger group
+- The file with rows in their original order keeps each person's rows together, but does not say where one person ends. So each test part is one unbroken stretch, and 60 rows on each side are left out.
+- Scaling is learned from the training rows only.
+- Models train on clean data and are tested with rising noise. The noise in the notebooks was 1% of a feature's spread and changed nothing. With noise as large as the spread, the LSTM drops from 97.6% to 84.2% on the random split.
+
+Two checks on this result:
+
+- **Wider gaps.** Testing one or two people at a time, the LSTM scores 91% with no gap, 68% with 15 rows, 50% with 30 and 47% with 60. The score falls until the gap is longer than one person's rows.
+- **A planted signal.** With a real difference added to the depressed group, the same test finds it (87% to 93%).
+
+One limit: the features were scaled, and some were learned by an autoencoder, before this test. That was done on everyone together.
 
 ```bash
 pip install numpy pandas torch pytest
-python evaluate.py s_Normalizedfeatures.csv --person subject_id
+python evaluate.py Normalizedfeatures_60.csv --in-order
+pytest
 ```
 
-If each person's rows are together in the file, use `--rows-per-person 12` with the right number instead. Run `pytest` for the tests, which use made-up data. **Results on the real data are not in yet.**
+The tests use made-up data. If your file has a column that names the person, use `--person column_name`.
 
 ## Notebooks
 

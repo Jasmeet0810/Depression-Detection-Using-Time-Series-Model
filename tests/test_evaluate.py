@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from evaluate import MODELS, load, run, split, table
+from evaluate import MODELS, load, run, split, split_in_order, table
 
 
 def people_data(signal: float, people=80, rows=8, features=24, seed=0):
@@ -44,6 +44,19 @@ def test_nobody_is_in_both_parts_and_everyone_is_tested_once():
     for fit, test in folds:
         assert not set(who[fit]) & set(who[test])
         assert 0.35 < y[test].mean() < 0.65
+
+
+@pytest.mark.parametrize("shift", [0, 1 / 3, 2 / 3])
+def test_stretches_never_share_a_person_and_cover_every_row(shift):
+    """People have 5 to 40 rows, and the split is not told where they end."""
+    rng = np.random.default_rng(3)
+    who = np.repeat(np.arange(64), rng.integers(5, 41, 64))
+    y = (who < 34).astype(np.int64)
+    folds = split_in_order(y, gap=40, shift=shift)
+    assert sorted(np.concatenate([test for _, test in folds])) == list(range(len(y)))
+    for fit, test in folds:
+        assert not set(who[fit]) & set(who[test])
+        assert set(y[test]) == set(y[fit]) == {0, 1}
 
 
 def test_same_seed_gives_the_same_table():

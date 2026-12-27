@@ -50,6 +50,24 @@ pytest
 
 The tests use made-up data. If your file has a column that names the person, use `--person column_name`.
 
+## A new detector, from raw recordings
+
+`people.py` starts again from raw EEG: a [public dataset](https://figshare.com/articles/dataset/EEG_Data_New/4244171) with 33 depressed and 30 healthy people. It measures brain wave power and how brain areas work together, and gives one answer per person.
+
+| Tested on people not seen in training | Accuracy |
+|---|---|
+| Detector | **83.8%** (finds 85% of depressed, clears 83% of healthy) |
+| Shuffled labels | 52% |
+| Only the number of signals in the file | 85.7% |
+| Only frequencies from 45 Hz up, mostly mains hum and muscle | 84.9% |
+
+**This does not yet prove that it detects depression.** The two groups were mostly recorded in different months and with different settings, so the settings alone give the same score. It needs a test on data where both groups were recorded the same way.
+
+```bash
+pip install scipy
+python people.py folder_with_edf_files
+```
+
 ## Notebooks
 
 - [LSTM](Models/LSTM_MODEL.ipynb)

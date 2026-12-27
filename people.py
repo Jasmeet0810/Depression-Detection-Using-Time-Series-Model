@@ -4,7 +4,7 @@
 
 Data, either of:
 - "MDD Patients and Healthy Controls EEG Data (New)", W. Mumtaz, Figshare 4244171 (.edf files)
-- "EEG: Depression rest", J. F. Cavanagh, OpenNeuro ds003478, run 2 (.set and .fdt files with
+- "EEG: Depression rest", J. F. Cavanagh, OpenNeuro ds003478 (.set and .fdt files with
   participants.tsv, all in one folder). Depressed here means a Beck score (BDI) of 14 or more,
   not depressed means under 7. It is a questionnaire, not a diagnosis.
 One person gives one answer. Every person is in training or in testing, never in both.
@@ -12,6 +12,7 @@ One person gives one answer. Every person is in training or in testing, never in
 
 import argparse
 import csv
+import hashlib
 import re
 from pathlib import Path
 
@@ -23,7 +24,7 @@ RATE = 256
 CHANNELS = 19
 # The same 19 places, in the same order, under the names the OpenNeuro files use.
 PLACES = "FP1 F3 C3 P3 O1 F7 T7 P7 FZ FP2 F4 C4 P4 O2 F8 T8 P8 CZ PZ".split()
-CLOSED, OPEN = {1, 3, 11, 13}, {2, 4, 12, 14}  # event codes sent while eyes were closed or open
+CLOSED, OPEN = {1, 3, 5, 11, 13, 15}, {2, 4, 6, 12, 14, 16}  # event codes sent while eyes were closed or open
 WINDOW = 4 * RATE
 BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 13), "beta": (13, 30)}
 PAIRS = [(0, 9), (1, 10), (2, 11), (3, 12), (4, 13), (5, 14), (6, 15), (7, 16)]  # left, right
@@ -163,16 +164,24 @@ def evaluate(sets: list[np.ndarray], y: np.ndarray, people: np.ndarray, repeats:
 
 def load(folder: str, extra=None) -> dict[str, np.ndarray]:
     rows = {"power": [], "network": [], "y": [], "people": [], "signals": [], "eyes": [], "extra": []}
+    seen = {}
     for path in sorted(Path(folder).glob("*.edf")):
         match = re.match(r"(MDD|H) S(\d+)\s+(EC|EO)", path.name)
         if not match:
+            continue
+        # The archive holds some recordings twice, under two person numbers. Keep the first only,
+        # or the same person could be in training and in testing.
+        person = f"{match[1]} {match[2]}"
+        owner = seen.setdefault(hashlib.md5(path.read_bytes()).hexdigest(), person)
+        if owner != person:
+            print(f"left out: {path.name}, the same recording as {owner}")
             continue
         signal, signals = read_edf(path)
         windows = clean_windows(signal)
         rows["power"].append(power_features(windows))
         rows["network"].append(network_features(windows))
         rows["y"].append(int(match[1] == "MDD"))
-        rows["people"].append(f"{match[1]} {match[2]}")
+        rows["people"].append(person)
         rows["signals"].append(signals)
         rows["eyes"].append(match[3])
         if extra:
@@ -180,11 +189,11 @@ def load(folder: str, extra=None) -> dict[str, np.ndarray]:
     return {k: np.array(v) for k, v in rows.items()}
 
 
-def load_openneuro(folder: str, extra=None) -> dict[str, np.ndarray]:
+def load_openneuro(folder: str, extra=None, run="02") -> dict[str, np.ndarray]:
     with open(Path(folder) / "participants.tsv", encoding="utf-8") as file:
         about = {row["participant_id"]: row for row in csv.DictReader(file, delimiter="\t")}
     rows = {"power": [], "network": [], "y": [], "people": [], "eyes": [], "sex": [], "age": [], "extra": []}
-    for path in sorted(Path(folder).glob("*run-02_eeg.set")):
+    for path in sorted(Path(folder).glob(f"*run-{run}_eeg.set")):
         person = path.name.split("_")[0]
         try:
             score = float(about[person]["BDI"])

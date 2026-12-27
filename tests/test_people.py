@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from scipy.io import savemat
 
-from people import CHANNELS, PLACES, RATE, clean_windows, evaluate, folds, network_features, power_features, read_edf, read_set
+from people import CHANNELS, PLACES, RATE, clean_windows, evaluate, folds, load, network_features, power_features, read_edf, read_set
 
 
 def made_up(signal, people=60, features=40, seed=0):
@@ -38,15 +38,29 @@ def test_loudness_does_not_change_the_features():
         assert features(windows) == pytest.approx(features(windows * 3), abs=1e-6)
 
 
-def test_reads_an_edf_file(tmp_path):
-    n, records = 21, 5
-    wave = (np.arange(n * records * RATE) % 2000 - 1000).astype("<i2").reshape(records, n * RATE)
+def write_edf(path, seconds=5, seed=None):
+    n = 21
+    wave = (np.arange(n * seconds * RATE) % 2000 - 1000).astype("<i2")
+    if seed is not None:
+        wave = np.random.default_rng(seed).integers(-1000, 1000, n * seconds * RATE).astype("<i2")
+    wave = wave.reshape(seconds, n * RATE)
     fields = [("ch", 16), ("", 80), ("uV", 8), ("-100", 8), ("100", 8), ("-32768", 8), ("32767", 8), ("", 80), (str(RATE), 8), ("", 32)]
-    head = " " * 236 + f"{records:<8}{1:<8}{n:<4}" + "".join(f"{v:<{w}}" * n for v, w in fields)
-    path = tmp_path / "a.edf"
+    head = " " * 236 + f"{seconds:<8}{1:<8}{n:<4}" + "".join(f"{v:<{w}}" * n for v, w in fields)
     path.write_bytes(head.encode() + wave.tobytes())
+    return n, wave
+
+
+def test_the_same_recording_under_two_names_is_used_once(tmp_path):
+    for name, seed in (("H S1 EC", 1), ("H S2 EC", 2), ("H S3 EC", 1), ("MDD S1 EC", 3)):
+        write_edf(tmp_path / f"{name}.edf", seconds=40, seed=seed)
+    assert list(load(str(tmp_path))["people"]) == ["H 1", "H 2", "MDD 1"]
+
+
+def test_reads_an_edf_file(tmp_path):
+    path = tmp_path / "a.edf"
+    n, wave = write_edf(path)
     data, signals = read_edf(path)
-    assert signals == n and data.shape == (CHANNELS, records * RATE)
+    assert signals == n and data.shape == (CHANNELS, 5 * RATE)
     assert data[1, 0] == pytest.approx((float(wave[0, RATE]) + 32768) / 65535 * 200 - 100)
 
 

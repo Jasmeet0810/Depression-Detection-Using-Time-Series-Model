@@ -52,13 +52,13 @@ The tests use made-up data. If your file has a column that names the person, use
 
 ## A new detector, from raw recordings
 
-`people.py` starts again from raw EEG: a [public dataset](https://figshare.com/articles/dataset/EEG_Data_New/4244171) with 33 depressed and 30 healthy people. It measures brain wave power and how brain areas work together, and gives one answer per person.
+`people.py` starts again from raw EEG: a [public dataset](https://figshare.com/articles/dataset/EEG_Data_New/4244171) with 32 depressed and 29 healthy people. The archive holds two people twice under different numbers; the copies are left out. It measures brain wave power and how brain areas work together, and gives one answer per person.
 
 | Tested on people not seen in training | Accuracy |
 |---|---|
-| Detector | **83.8%** (finds 85% of depressed, clears 83% of healthy) |
+| Detector | **83.2%** (finds 85% of depressed, clears 81% of healthy) |
 | Shuffled labels | 52% |
-| Only the number of signals in the file | 85.7% |
+| Only the number of signals in the file | 86.9% |
 | Only frequencies from 45 Hz up, mostly mains hum and muscle | 84.9% |
 
 **This does not prove that it detects depression.** The two groups were mostly recorded in different months and with different settings, so the settings alone give the same score.
@@ -101,10 +101,10 @@ This is a difference between group averages, too small to tell for one person. T
 
 | Model | First dataset | Second dataset | Trained on first, tested on second | Trained on second, tested on first |
 |---|---|---|---|---|
-| PCA + LDA | 89.0% | 57.2% | 57.7% | 77.9% |
-| RBF kernel | 89.5% | 54.0% | 63.3% | 64.8% |
-| Small neural network | **90.5%** | 53.0% | 58.3% | 70.3% |
-| Ridge | 77.9% | 47.9% | 55.5% | 50.8% |
+| PCA + LDA | 89.4% | 57.2% | 57.8% | 75.4% |
+| RBF kernel | 90.0% | 54.0% | 64.0% | 65.4% |
+| Small neural network | **90.1%** | 53.0% | 60.8% | 67.6% |
+| Ridge | 76.5% | 47.9% | 54.4% | 50.9% |
 
 **The 90% is only for the first dataset**, where recording settings differ between the groups and can lift the score. On the second dataset the best of these four is 57%. With several models tried, the best one always looks a little better than it is.
 

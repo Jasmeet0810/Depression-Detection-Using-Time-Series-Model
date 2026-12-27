@@ -18,7 +18,7 @@ The related research paper was **accepted at IEEE ICCCNT 2025**.
 
 On new people, no model is reliably better than guessing. Results vary a lot between folds (by 8 to 19 points), because each fold tests only about 13 people.
 
-The paper reports 98.6% for the LSTM and the Transformer. The runs saved in the notebooks give 98.3% for the LSTM, 97.9% for the Transformer and 85.3% for the CNN-LSTM. All of these come from the random split.
+The paper reports 98.6% for the LSTM and the Transformer. The runs saved in the notebooks give 98.3% for the LSTM, 97.9% for the Transformer and 85.3% for the CNN-LSTM. The notebooks use the random split.
 
 ## How it works
 

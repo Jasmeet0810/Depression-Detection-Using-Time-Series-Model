@@ -106,7 +106,7 @@ This is a difference between group averages, too small to tell for one person. T
 | Small neural network | **90.5%** | 53.0% | 58.3% | 70.3% |
 | Ridge | 77.9% | 47.9% | 55.5% | 50.8% |
 
-**The 90% is only for the first dataset**, where recording settings differ between the groups and can lift the score. On the second dataset the best is 57%. With several models tried, the best one always looks a little better than it is.
+**The 90% is only for the first dataset**, where recording settings differ between the groups and can lift the score. On the second dataset the best of these four is 57%. With several models tried, the best one always looks a little better than it is.
 
 ```bash
 pip install matplotlib

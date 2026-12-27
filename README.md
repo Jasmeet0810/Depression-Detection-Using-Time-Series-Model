@@ -1,125 +1,63 @@
-# Depression Detection from EEG
+# Where depression shows in the EEG
 
-Three deep learning models that classify major depressive disorder from EEG features, and a check of whether they work on new people.
+Recordings of brain waves from two labs, 180 people. Two questions: which part of the head differs in people with depression, and can a model spot it in someone it has never seen?
 
-The related research paper was **accepted at IEEE ICCCNT 2025**.
+![Three heads seen from above. In each one the depressed group has more beta waves, strongest around the centre in the second lab.](brain_map.png)
 
-## Main finding
+## What I found
 
-**The high scores do not carry over to new people.** The data has 1,458 rows from 64 people, about 23 rows each. The original random split put the same people in training and testing, so a model could recognise the person and not the illness.
+**The depressed group has more beta waves over the centre of the head.** It showed in one lab, then in other people at a second lab, then in those same people an hour later.
 
-| Model | Random split | People not seen in training |
-|---|---|---|
-| LSTM | 97.6% | 43.4% |
-| Transformer | 98.0% | 45.0% |
-| CNN-LSTM | 87.4% | 55.4% |
-| Logistic regression | 92.4% | 42.2% |
-| Always guessing the bigger group | 51.2% | 51.2% |
+| Check, eyes closed | Result |
+|---|---|
+| Second lab, first recording | gap of 0.69 standard deviations, p = 0.0004 |
+| After adjusting for sex, age and file type | 0.60, p = 0.002 |
+| Same people an hour later | 0.58, p = 0.003 |
+| Does each person's value stay the same? | yes, correlation 0.90 |
 
-On new people, no model is reliably better than guessing. Results vary a lot between folds (by 8 to 19 points), because each fold tests only about 13 people.
+The test on the first recording was [written down before looking at the signal](PLAN.md).
 
-The paper reports 98.6% for the LSTM and the Transformer. The runs saved in the notebooks give 98.3% for the LSTM, 97.9% for the Transformer and 85.3% for the CNN-LSTM. The notebooks use the random split.
+**It is not strong enough to diagnose anyone.** On people the model never met (50% is guessing):
 
-## How it works
+| Detector | Second lab |
+|---|---|
+| Centre beta alone, one number | **66.5%** |
+| CNN and PCA + LDA together | 60.7% |
+| PCA + LDA, 456 measures | 60.0% |
+| CNN on the raw signal | 55.2% |
 
-1. Load 1,458 samples with 204 EEG features each
-2. Scale the features and drop those that barely change
-3. Make a second copy with Gaussian noise added
-4. Train on 80% of the samples and test on the other 20%
+One number did better than the deep model. The one number was tried after the plan, so it counts as extra. The combined model is not clearly better than luck: with shuffled labels it gave 47% to 65%.
 
-## How the fair test works
+## Why high scores can mislead
 
-`evaluate.py` rebuilds the three designs in PyTorch, with some training settings changed for speed.
+- **The same person in training and testing.** The related paper reports 98.6%. That test split rows at random, and each person has about 23 rows. On people not seen in training, the same three designs score 43% to 55%.
+- **The recording gives it away.** In the first lab a model reaches 90% on unseen people. But the number of signals in the file, with no brain data at all, gives 87%.
+- **Copies.** The first archive holds two people twice, under different numbers. They are left out here.
 
-- The file with rows in their original order keeps each person's rows together, but does not say where one person ends. So each test part is one unbroken stretch, and 60 rows on each side are left out.
-- Scaling is learned from the training rows only.
-- Models train on clean data and are tested with rising noise. The noise in the notebooks was 1% of a feature's spread and changed nothing. With noise as large as the spread, the LSTM drops from 97.6% to 84.2% on the random split.
+## Limits
 
-Two checks on this result:
+- EEG is measured on the scalp. It shows areas of the head, not exact structures inside the brain.
+- Part of the beta difference may be muscle. After adjusting for muscle activity in the first recording it is 0.49 (p = 0.015).
+- In the second lab, depressed means a high score on a questionnaire (BDI 14 or more), not a diagnosis. Medication is not known.
+- For research only, not for diagnosis.
 
-- **Wider gaps.** Testing one or two people at a time, the LSTM scores 91% with no gap, 68% with 15 rows, 50% with 30 and 47% with 60. The score falls until the gap is longer than one person's rows.
-- **A planted signal.** With a real difference added to the depressed group, the same test finds it (87% to 93%).
-
-One limit: the features were scaled, and some were learned by an autoencoder, before this test. That was done on everyone together.
+## Run it
 
 ```bash
-pip install numpy pandas torch pytest
-python evaluate.py Normalizedfeatures_60.csv --in-order
+pip install numpy scipy torch matplotlib pandas pytest
+python check_area.py second_lab_folder        # the brain area
+python brain_map.py first_folder second_folder brain_map.png
+python cnn.py second_lab_folder               # the combined model
+python models.py first_folder second_folder   # simpler models, both labs
+python people.py first_folder                 # the recording check
+python evaluate.py Normalizedfeatures_60.csv --in-order   # the paper's three designs
 pytest
 ```
 
-The tests use made-up data. If your file has a column that names the person, use `--person column_name`.
+Data: [first lab](https://figshare.com/articles/dataset/EEG_Data_New/4244171) (W. Mumtaz) and [second lab](https://openneuro.org/datasets/ds003478) (J. F. Cavanagh). Neither is copied here. Put the files of one dataset in one folder.
 
-## A new detector, from raw recordings
+Others have shown the recording problem in the first archive too: [Brain Sciences, 2026](https://www.mdpi.com/2076-3425/16/11/1275).
 
-`people.py` starts again from raw EEG: a [public dataset](https://figshare.com/articles/dataset/EEG_Data_New/4244171) with 32 depressed and 29 healthy people. The archive holds two people twice under different numbers; the copies are left out. It measures brain wave power and how brain areas work together, and gives one answer per person.
+## The paper
 
-| Tested on people not seen in training | Accuracy |
-|---|---|
-| Detector | **83.2%** (finds 85% of depressed, clears 81% of healthy) |
-| Shuffled labels | 48% |
-| Only the number of signals in the file | 86.9% |
-| Only frequencies from 45 Hz up, mostly mains hum and muscle | 87.1% |
-
-**This does not prove that it detects depression.** The two groups were mostly recorded in different months and with different settings, so the settings alone give the same score.
-
-### The same detector on a second dataset
-
-[OpenNeuro ds003478](https://openneuro.org/datasets/ds003478), second recording: 118 people from one lab, 45 with a high depression score (BDI 14 or more) and 73 with a low one (under 7). The method was fixed before this test. Balanced accuracy counts both groups equally, so guessing gives 50%.
-
-| Tested on people not seen in training | Balanced accuracy |
-|---|---|
-| Detector | **53.6%** |
-| Shuffled labels | 49% (42% to 60%) |
-| Trained on the first dataset, tested on this one | 50.5% |
-| Trained on this one, tested on the first | 55.7% |
-
-**On this data the detector is no better than guessing**, and what it learned on one dataset does not work on the other. Models with richer measures, below, carry over a little.
-
-Limits: a high BDI score is a questionnaire result, not a diagnosis. The author of the data says the second recording was never checked. The first recording was not tested here.
-
-```bash
-pip install scipy
-python people.py folder_with_recordings
-```
-
-## Which part of the head shows it
-
-![Two heads seen from above. Beta waves are higher in the depressed group in both datasets, most in the centre and front middle in the second.](brain_map.png)
-
-With eyes closed, the depressed group has a larger share of **beta waves**, mostly over the **centre and front middle** of the head. The centre was the strongest place in the first dataset. The same difference is there in the second (0.5 standard deviations, p = 0.009; after adjusting for sex, age and file type, p = 0.02).
-
-This is a difference between group averages, too small to tell for one person. Three limits:
-
-- EEG is measured on the scalp. It shows areas of the head, not exact structures inside the brain.
-- After also adjusting for muscle activity it is weaker (p = 0.07), so part of it may be muscle.
-- In the second dataset it comes mostly from one of the two kinds of recording file.
-
-## Other models
-
-`models.py` gives each person 456 measures. Balanced accuracy on people not seen in training:
-
-| Model | First dataset | Second dataset | Trained on first, tested on second | Trained on second, tested on first |
-|---|---|---|---|---|
-| PCA + LDA | 89.4% | 57.2% | 57.8% | 75.4% |
-| RBF kernel | 90.0% | 54.0% | 64.0% | 65.4% |
-| Small neural network | **90.1%** | 53.0% | 60.8% | 67.6% |
-| Ridge | 76.5% | 47.9% | 54.4% | 50.9% |
-
-**The 90% is only for the first dataset**, where recording settings differ between the groups and can lift the score. On the second dataset the best of these four is 57%. With several models tried, the best one always looks a little better than it is.
-
-```bash
-pip install matplotlib
-python models.py first_folder second_folder
-python brain_map.py first_folder second_folder brain_map.png
-```
-
-## Notebooks
-
-- [LSTM](Models/LSTM_MODEL.ipynb)
-- [CNN-LSTM](Models/CNN_LSTM_Model_RP.ipynb)
-- [Transformer](Models/Transformer_Model_.ipynb)
-
-The notebooks read `s_Normalizedfeatures.csv` from Google Drive, with an `MDD` column as the label. Install the libraries with `pip install -r Requirements.txt`.
-
-Built with TensorFlow, Keras and scikit-learn. For research only, not for diagnosis.
+“Impact of Feature Variability and Perturbation on Time Series Models for EEG-based Depression Classification”, accepted at IEEE ICCCNT 2025. Its notebooks: [LSTM](Models/LSTM_MODEL.ipynb), [CNN-LSTM](Models/CNN_LSTM_Model_RP.ipynb), [Transformer](Models/Transformer_Model_.ipynb).

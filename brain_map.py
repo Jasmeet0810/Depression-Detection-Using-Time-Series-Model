@@ -58,17 +58,22 @@ def draw(axis, gap: np.ndarray, title: str, note: str) -> None:
 
 def main() -> None:
     first, second, out = sys.argv[1:]
-    figure, axes = plt.subplots(1, 2, figsize=(10, 6), facecolor="#fcfcfb")
-    for axis, data, name in ((axes[0], load(first), "First dataset"), (axes[1], load_openneuro(second), "Second dataset")):
+    figure, axes = plt.subplots(1, 3, figsize=(14, 6), facecolor="#fcfcfb")
+    heads = (
+        (load(first), "First lab"),
+        (load_openneuro(second, run="01"), "Second lab, other people"),
+        (load_openneuro(second, run="02"), "Same people, an hour later"),
+    )
+    for axis, (data, name) in zip(axes, heads):
         gap = beta_gap(data)
         closed = data["eyes"] == "EC"
         ill, well = (data["y"][closed] == 1).sum(), (data["y"][closed] == 0).sum()
         draw(axis, gap, name, f"{ill} depressed, {well} not depressed")
         print(name, {p: round(float(g), 2) for p, g in zip(PLACES, gap)})
-    figure.suptitle("Beta waves are higher in the depressed group", fontsize=16, color=INK, y=0.98)
+    figure.suptitle("Beta waves are higher in the depressed group, all three times", fontsize=16, color=INK, y=0.98)
     figure.text(0.5, 0.055, "Numbers: gap between the groups in standard deviations, eyes closed. Red: more beta in the depressed group.",
                 ha="center", fontsize=10, color=QUIET)
-    figure.text(0.5, 0.02, "Each head has its own colour scale. The gap is much smaller in the second dataset.", ha="center", fontsize=10, color=QUIET)
+    figure.text(0.5, 0.02, "Each head has its own colour scale. The gap is much smaller in the second lab.", ha="center", fontsize=10, color=QUIET)
     figure.subplots_adjust(top=0.85, bottom=0.09, left=0.02, right=0.98)
     figure.savefig(out, dpi=170, facecolor=figure.get_facecolor())
 

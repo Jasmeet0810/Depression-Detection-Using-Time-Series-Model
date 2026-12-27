@@ -1,6 +1,6 @@
 import numpy as np
 
-from check_area import group_effect
+from check_area import group_effect, one_number
 
 
 def test_a_difference_that_comes_from_sex_disappears_after_adjusting():
@@ -10,6 +10,13 @@ def test_a_difference_that_comes_from_sex_disappears_after_adjusting():
     value = 2 * sex + rng.normal(size=200)
     assert group_effect(value, group, [], rng, 500)[1] < 0.01
     assert abs(group_effect(value, group, [sex], rng, 500)[0]) < 0.4
+
+
+def test_one_number_as_detector():
+    rng = np.random.default_rng(0)
+    y = np.repeat([0, 1], 100)
+    assert one_number(3 * y + rng.normal(size=200), y)[0] > 85
+    assert 40 < one_number(rng.normal(size=200), y)[0] < 60
 
 
 def test_a_real_difference_has_the_right_size():

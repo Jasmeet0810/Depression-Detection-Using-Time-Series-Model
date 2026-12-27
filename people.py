@@ -161,8 +161,8 @@ def evaluate(sets: list[np.ndarray], y: np.ndarray, people: np.ndarray, repeats:
     }
 
 
-def load(folder: str) -> dict[str, np.ndarray]:
-    rows = {"power": [], "network": [], "y": [], "people": [], "signals": [], "eyes": []}
+def load(folder: str, extra=None) -> dict[str, np.ndarray]:
+    rows = {"power": [], "network": [], "y": [], "people": [], "signals": [], "eyes": [], "extra": []}
     for path in sorted(Path(folder).glob("*.edf")):
         match = re.match(r"(MDD|H) S(\d+)\s+(EC|EO)", path.name)
         if not match:
@@ -175,13 +175,15 @@ def load(folder: str) -> dict[str, np.ndarray]:
         rows["people"].append(f"{match[1]} {match[2]}")
         rows["signals"].append(signals)
         rows["eyes"].append(match[3])
+        if extra:
+            rows["extra"].append(extra(windows))
     return {k: np.array(v) for k, v in rows.items()}
 
 
-def load_openneuro(folder: str) -> dict[str, np.ndarray]:
+def load_openneuro(folder: str, extra=None) -> dict[str, np.ndarray]:
     with open(Path(folder) / "participants.tsv", encoding="utf-8") as file:
         about = {row["participant_id"]: row for row in csv.DictReader(file, delimiter="\t")}
-    rows = {"power": [], "network": [], "y": [], "people": [], "eyes": [], "sex": [], "age": []}
+    rows = {"power": [], "network": [], "y": [], "people": [], "eyes": [], "sex": [], "age": [], "extra": []}
     for path in sorted(Path(folder).glob("*run-02_eeg.set")):
         person = path.name.split("_")[0]
         try:
@@ -203,6 +205,8 @@ def load_openneuro(folder: str) -> dict[str, np.ndarray]:
             rows["eyes"].append(state)
             rows["sex"].append(float(about[person]["sex"]))
             rows["age"].append(float(about[person]["age"]))
+            if extra:
+                rows["extra"].append(extra(windows))
     return {k: np.array(v) for k, v in rows.items()}
 
 

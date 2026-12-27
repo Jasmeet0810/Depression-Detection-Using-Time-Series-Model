@@ -74,13 +74,44 @@ The tests use made-up data. If your file has a column that names the person, use
 | Trained on the first dataset, tested on this one | 50.5% |
 | Trained on this one, tested on the first | 53.8% |
 
-**On this data the detector is no better than guessing**, and what it learned on one dataset does not work on the other.
+**On this data the detector is no better than guessing**, and what it learned on one dataset does not work on the other. Models with richer measures, below, carry over a little.
 
 Limits: a high BDI score is a questionnaire result, not a diagnosis. The author of the data says the second recording was never checked. The first recording was not tested here.
 
 ```bash
 pip install scipy
 python people.py folder_with_recordings
+```
+
+## Which part of the head shows it
+
+![Two heads seen from above. Beta waves are higher in the depressed group in both datasets, most in the centre and front middle in the second.](brain_map.png)
+
+With eyes closed, the depressed group has a larger share of **beta waves**, mostly over the **centre and front middle** of the head. The centre was the strongest place in the first dataset. The same difference is there in the second (0.5 standard deviations, p = 0.009; after adjusting for sex, age and file type, p = 0.02).
+
+This is a difference between group averages, too small to tell for one person. Three limits:
+
+- EEG is measured on the scalp. It shows areas of the head, not exact structures inside the brain.
+- After also adjusting for muscle activity it is weaker (p = 0.07), so part of it may be muscle.
+- In the second dataset it comes mostly from one of the two kinds of recording file.
+
+## Other models
+
+`models.py` gives each person 456 measures. Balanced accuracy on people not seen in training:
+
+| Model | First dataset | Second dataset | Trained on first, tested on second | Trained on second, tested on first |
+|---|---|---|---|---|
+| PCA + LDA | 89.0% | 57.2% | 57.7% | 77.9% |
+| RBF kernel | 89.5% | 54.0% | 63.3% | 64.8% |
+| Small neural network | **90.5%** | 53.0% | 58.3% | 70.3% |
+| Ridge | 77.9% | 47.9% | 55.5% | 50.8% |
+
+**The 90% is only for the first dataset**, where recording settings differ between the groups and can lift the score. On the second dataset the best is 57%. With several models tried, the best one always looks a little better than it is.
+
+```bash
+pip install matplotlib
+python models.py first_folder second_folder
+python brain_map.py first_folder second_folder brain_map.png
 ```
 
 ## Notebooks

@@ -2,19 +2,28 @@
 
     python people.py folder_with_edf_files
 
-Data: "MDD Patients and Healthy Controls EEG Data (New)", W. Mumtaz, Figshare 4244171.
+Data, either of:
+- "MDD Patients and Healthy Controls EEG Data (New)", W. Mumtaz, Figshare 4244171 (.edf files)
+- "EEG: Depression rest", J. F. Cavanagh, OpenNeuro ds003478, run 2 (.set and .fdt files with
+  participants.tsv, all in one folder). Depressed here means a Beck score (BDI) of 14 or more,
+  not depressed means under 7. It is a questionnaire, not a diagnosis.
 One person gives one answer. Every person is in training or in testing, never in both.
 """
 
 import argparse
+import csv
 import re
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import butter, sosfiltfilt, welch
+from scipy.io import loadmat
+from scipy.signal import butter, resample_poly, sosfiltfilt, welch
 
 RATE = 256
 CHANNELS = 19
+# The same 19 places, in the same order, under the names the OpenNeuro files use.
+PLACES = "FP1 F3 C3 P3 O1 F7 T7 P7 FZ FP2 F4 C4 P4 O2 F8 T8 P8 CZ PZ".split()
+CLOSED, OPEN = {1, 3, 11, 13}, {2, 4, 12, 14}  # event codes sent while eyes were closed or open
 WINDOW = 4 * RATE
 BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 13), "beta": (13, 30)}
 PAIRS = [(0, 9), (1, 10), (2, 11), (3, 12), (4, 13), (5, 14), (6, 15), (7, 16)]  # left, right
@@ -42,12 +51,34 @@ def read_edf(path: Path) -> tuple[np.ndarray, int]:
     return (np.array(out, float) - dlow[:CHANNELS, None]) * gain + low[:CHANNELS, None], signals
 
 
-def clean_windows(signal: np.ndarray, low=1.0, high=40.0) -> np.ndarray:
-    """Average reference, filter, cut into 4 seconds, and drop the noisiest windows."""
+def read_set(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """The 19 places at 256 samples a second, and for each sample "EC", "EO" or "" (between tasks)."""
+    eeg = loadmat(path, squeeze_me=True, struct_as_record=False)["EEG"]
+    data = np.fromfile(path.with_suffix(".fdt"), "<f4").reshape(-1, eeg.nbchan).T
+    names = [c.labels.upper() for c in eeg.chanlocs]
+    signal = resample_poly(data[[names.index(p) for p in PLACES]].astype(float), 64, 125, axis=1)
+    assert eeg.srate == 500, path.name
+    eyes = np.full(signal.shape[1], "", "<U2")
+    marks = [(int(e.latency * RATE / 500), e.type) for e in np.atleast_1d(eeg.event)]
+    marks = [(at, "EC" if int(k) in CLOSED else "EO") for at, k in marks if str(k).isdigit() and int(k) in CLOSED | OPEN]
+    for i, (at, state) in enumerate(marks):
+        # A state holds until the next mark, but never longer than the 2 seconds between marks.
+        end = min(marks[i + 1][0] if i + 1 < len(marks) else len(eyes), at + 2 * RATE + RATE // 4)
+        eyes[at:end] = state
+    return signal, eyes
+
+
+def clean_windows(signal: np.ndarray, low=1.0, high=40.0, keep: np.ndarray | None = None) -> np.ndarray:
+    """Average reference, filter, cut into 4 seconds, and drop the noisiest windows.
+
+    `keep` marks the samples that may be used; a window must lie fully inside them.
+    """
     signal = signal - signal.mean(axis=0)
     signal = sosfiltfilt(butter(4, (low, high), "bandpass", fs=RATE, output="sos"), signal)
     n = signal.shape[1] // WINDOW
     windows = signal[:, : n * WINDOW].reshape(CHANNELS, n, WINDOW).transpose(1, 0, 2)
+    if keep is not None:
+        windows = windows[keep[: n * WINDOW].reshape(n, WINDOW).all(axis=1)]
     peak = np.abs(windows).max(axis=(1, 2))
     return windows[peak <= np.quantile(peak, 0.8)]
 
@@ -147,21 +178,54 @@ def load(folder: str) -> dict[str, np.ndarray]:
     return {k: np.array(v) for k, v in rows.items()}
 
 
+def load_openneuro(folder: str) -> dict[str, np.ndarray]:
+    with open(Path(folder) / "participants.tsv", encoding="utf-8") as file:
+        about = {row["participant_id"]: row for row in csv.DictReader(file, delimiter="\t")}
+    rows = {"power": [], "network": [], "y": [], "people": [], "eyes": [], "sex": [], "age": []}
+    for path in sorted(Path(folder).glob("*run-02_eeg.set")):
+        person = path.name.split("_")[0]
+        try:
+            score = float(about[person]["BDI"])
+        except ValueError:
+            continue
+        if not (score >= 14 or score < 7):
+            continue
+        signal, eyes = read_set(path)
+        for state in ("EC", "EO"):
+            windows = clean_windows(signal, keep=eyes == state)
+            if len(windows) < 5:
+                print(f"left out: {person} {state}, only {len(windows)} clean windows")
+                continue
+            rows["power"].append(power_features(windows))
+            rows["network"].append(network_features(windows))
+            rows["y"].append(int(score >= 14))
+            rows["people"].append(person)
+            rows["eyes"].append(state)
+            rows["sex"].append(float(about[person]["sex"]))
+            rows["age"].append(float(about[person]["age"]))
+    return {k: np.array(v) for k, v in rows.items()}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder")
-    data = load(parser.parse_args().folder)
+    folder = parser.parse_args().folder
+    openneuro = (Path(folder) / "participants.tsv").exists()
+    data = load_openneuro(folder) if openneuro else load(folder)
     y, people = data["y"], data["people"]
     print(f"{len(y)} recordings from {len(set(people))} people\n")
     tests = {
         "Band power": [data["power"]],
         "Brain network": [data["network"]],
         "Both together": [data["power"], data["network"]],
-        "Only the number of signals in the file": [data["signals"][:, None].astype(float)],
     }
+    if openneuro:
+        tests["Only age and sex, no brain signal"] = [np.column_stack([data["age"], data["sex"]])]
+    else:
+        tests["Only the number of signals in the file"] = [data["signals"][:, None].astype(float)]
     for name, sets in tests.items():
         r = evaluate(sets, y, people)
-        print(f"{name:40} {r['accuracy']:.1f}% ± {r['spread']:.1f}  depressed found {r['found']:.0f}%, healthy cleared {r['cleared']:.0f}%, AUC {r['auc']:.2f}")
+        print(f"{name:40} {r['accuracy']:.1f}% ± {r['spread']:.1f}  balanced {(r['found'] + r['cleared']) / 2:.1f}%, depressed found {r['found']:.0f}%, healthy cleared {r['cleared']:.0f}%, AUC {r['auc']:.2f}")
 
 
 if __name__ == "__main__":

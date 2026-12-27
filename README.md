@@ -61,11 +61,26 @@ The tests use made-up data. If your file has a column that names the person, use
 | Only the number of signals in the file | 85.7% |
 | Only frequencies from 45 Hz up, mostly mains hum and muscle | 84.9% |
 
-**This does not yet prove that it detects depression.** The two groups were mostly recorded in different months and with different settings, so the settings alone give the same score. It needs a test on data where both groups were recorded the same way.
+**This does not prove that it detects depression.** The two groups were mostly recorded in different months and with different settings, so the settings alone give the same score.
+
+### The same detector on a second dataset
+
+[OpenNeuro ds003478](https://openneuro.org/datasets/ds003478), second recording: 118 people from one lab, 45 with a high depression score (BDI 14 or more) and 73 with a low one (under 7). The method was fixed before this test. Balanced accuracy counts both groups equally, so guessing gives 50%.
+
+| Tested on people not seen in training | Balanced accuracy |
+|---|---|
+| Detector | **53.6%** |
+| Shuffled labels | 49% (42% to 60%) |
+| Trained on the first dataset, tested on this one | 50.5% |
+| Trained on this one, tested on the first | 53.8% |
+
+**On this data the detector is no better than guessing**, and what it learned on one dataset does not work on the other.
+
+Limits: a high BDI score is a questionnaire result, not a diagnosis. The author of the data says the second recording was never checked. The first recording was not tested here.
 
 ```bash
 pip install scipy
-python people.py folder_with_edf_files
+python people.py folder_with_recordings
 ```
 
 ## Notebooks

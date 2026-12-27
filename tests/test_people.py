@@ -46,4 +46,4 @@ def test_reads_an_edf_file(tmp_path):
     path.write_bytes(head.encode() + wave.tobytes())
     data, signals = read_edf(path)
     assert signals == n and data.shape == (CHANNELS, records * RATE)
-    assert data[1, 0] == pytest.approx((wave[0, RATE] + 32768) / 65535 * 200 - 100)
+    assert data[1, 0] == pytest.approx((float(wave[0, RATE]) + 32768) / 65535 * 200 - 100)

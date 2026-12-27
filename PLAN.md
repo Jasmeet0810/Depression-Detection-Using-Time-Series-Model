@@ -1,6 +1,6 @@
 # Plan for the first recording of ds003478
 
-Written on 27 December 2026, before any of these recordings were opened. All earlier results used only the second recording.
+Written on 27 December 2026, before looking at any brain signal in these recordings. Only the event markers and lengths had been read. All earlier results used only the second recording.
 
 1. **Brain area.** Beta share (13 to 30 Hz), eyes closed, average of C3, Cz and C4. Expected: higher in the depressed group. Adjusted for sex, age and file type. One test, two-sided.
 2. **Does it last?** The same number for the same person, first recording against second, about an hour apart. Reported as a correlation.

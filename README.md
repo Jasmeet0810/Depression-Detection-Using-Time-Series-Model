@@ -57,9 +57,9 @@ The tests use made-up data. If your file has a column that names the person, use
 | Tested on people not seen in training | Accuracy |
 |---|---|
 | Detector | **83.2%** (finds 85% of depressed, clears 81% of healthy) |
-| Shuffled labels | 52% |
+| Shuffled labels | 48% |
 | Only the number of signals in the file | 86.9% |
-| Only frequencies from 45 Hz up, mostly mains hum and muscle | 84.9% |
+| Only frequencies from 45 Hz up, mostly mains hum and muscle | 87.1% |
 
 **This does not prove that it detects depression.** The two groups were mostly recorded in different months and with different settings, so the settings alone give the same score.
 
@@ -72,7 +72,7 @@ The tests use made-up data. If your file has a column that names the person, use
 | Detector | **53.6%** |
 | Shuffled labels | 49% (42% to 60%) |
 | Trained on the first dataset, tested on this one | 50.5% |
-| Trained on this one, tested on the first | 53.8% |
+| Trained on this one, tested on the first | 55.7% |
 
 **On this data the detector is no better than guessing**, and what it learned on one dataset does not work on the other. Models with richer measures, below, carry over a little.
 
